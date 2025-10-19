@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Flight Timeline Builder</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Build precise flight operations timelines with reference times and flexible event management" />
+  <meta name="color-scheme" content="dark light" />
+  <meta name="theme-color" content="#2a6dfc" />
+  
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json" />
+  <link rel="icon" type="image/png" href="favicon.ico" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  
+  <!-- iOS specific -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Timeline" />
+  
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+<body>
+  <header>
+    <h1>Flight Timeline Builder</h1>
+    <p>Build precise timelines with reference times and flexible event management.</p>
+  </header>
+
+  <div class="container">
+    <div class="card" aria-labelledby="refs-title">
+      <h2 id="refs-title">Reference Times</h2>
+      <p class="help">Set anchor times (optional). The tool works even if some fields are blank. Handles overnight operations.</p>
+
+      <div class="row-3">
+        <div>
+          <label for="baseDate">Base date (optional)</label>
+          <input id="baseDate" type="date" />
+        </div>
+        <div>
+          <label for="tzLabel">Timezone label</label>
+          <input id="tzLabel" type="text" value="Local" />
+        </div>
+        <div>
+          <label for="daySpan">Span days</label>
+          <select id="daySpan">
+            <option value="0">Same day</option>
+            <option value="1">+1 day</option>
+            <option value="2">+2 days</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="ref1">SCH departure time</label>
+          <div class="time-select">
+            <input id="ref1" type="time" />
+            <button class="time-btn" data-target="ref1" data-step="5">+5m</button>
+            <button class="time-btn" data-target="ref1" data-step="-5">-5m</button>
+            <select class="time-btn" data-target="ref1" data-select>
+              <option value="">Preset</option>
+              <option value="05:00">05:00</option>
+              <option value="08:00">08:00</option>
+              <option value="12:00">12:00</option>
+              <option value="15:00">15:00</option>
+              <option value="18:00">18:00</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="ref2">Actual Departure</label>
+          <div class="time-select">
+            <input id="ref2" type="time" />
+            <button class="time-btn" data-target="ref2" data-step="5">+5m</button>
+            <button class="time-btn" data-target="ref2" data-step="-5">-5m</button>
+            <select class="time-btn" data-target="ref2" data-select>
+              <option value="">Preset</option>
+              <option value="16:00">16:00</option>
+              <option value="17:00">17:00</option>
+              <option value="18:00">18:00</option>
+              <option value="19:00">19:00</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label for="ref3">Tow Start (optional)</label>
+          <div class="time-select">
+            <input id="ref3" type="time" />
+            <button class="time-btn" data-target="ref3" data-step="5">+5m</button>
+            <button class="time-btn" data-target="ref3" data-step="-5">-5m</button>
+            <select class="time-btn" data-target="ref3" data-select>
+              <option value="">Preset</option>
+              <option value="06:00">06:00</option>
+              <option value="12:00">12:00</option>
+              <option value="17:45">17:45</option>
+              <option value="20:00">20:00</option>
+            </select>
+          </div>
+        </div>
+        <div>
+          <label for="ref4">Tow End (optional)</label>
+          <div class="time-select">
+            <input id="ref4" type="time" />
+            <button class="time-btn" data-target="ref4" data-step="5">+5m</button>
+            <button class="time-btn" data-target="ref4" data-step="-5">-5m</button>
+            <select class="time-btn" data-target="ref4" data-select>
+              <option value="">Preset</option>
+              <option value="18:58">18:58</option>
+              <option value="19:04">19:04</option>
+              <option value="20:30">20:30</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="controls">
+        <button class="accent" id="recalcBtn">Recalculate</button>
+        <button class="success" id="saveStateBtn">Save</button>
+        <button class="secondary" id="loadStateBtn">Load</button>
+        <button class="warn" id="clearRefsBtn" title="Clear reference times">Clear references</button>
+        <button class="error" id="resetAllBtn">Reset all</button>
+      </div>
+      <div class="status" id="statusMsg"></div>
+    </div>
+
+    <div class="card" aria-labelledby="guidelines-title">
+      <div class="card-header-toggle">
+        <h2 id="guidelines-title">Operational Guidelines</h2>
+        <button class="toggle-btn" id="toggleGuidelinesBtn">Show</button>
+      </div>
+      <div id="guidelinesContent" style="display: none;">
+        <p class="help">Quick reference for flight operations timing requirements</p>
+        
+        <div class="guidelines-grid">
+          <div class="guideline-section">
+            <h3>Arrival Timing (A-xx = Minutes Before Arrival)</h3>
+            <ul class="timeline-list">
+              <li><strong>A-20:</strong> Inflight - Prepare cabin for arrival</li>
+              <li><strong>A-10 to A-5:</strong> Customer Care - Check ETA, set up entry, review special services</li>
+              <li><strong>A-10:</strong> Customer Operations - Pre-arrival briefing, distribute offload sheet</li>
+              <li><strong>A-6 to A-1:</strong> FOD walk, position equipment, guideman takes position</li>
+              <li><strong>A-0:</strong> Aircraft arrives - Chock aircraft, disarm doors</li>
+              <li><strong>A+2 (NB) / A+3 (WB):</strong> Passenger door open, cargo door open</li>
+              <li><strong>A+4 (NB) / A+7 (WB):</strong> First bag off</li>
+              <li><strong>A+10:</strong> Complete post arrival walk around</li>
+            </ul>
+          </div>
+
+          <div class="guideline-section">
+            <h3>Departure Timing (D-xx = Minutes Before Departure)</h3>
+            <ul class="timeline-list">
+              <li><strong>D-60 to D-45 (Domestic) / D-90 to D-55 (Intl):</strong> Gate setup, verify equipment</li>
+              <li><strong>D-60 to D-30 (Domestic) / D-90 to D-60 (Intl):</strong> Aircraft search, crew setup</li>
+              <li><strong>D-50:</strong> International Premium - Boarding starts</li>
+              <li><strong>D-40:</strong> International - General boarding</li>
+              <li><strong>D-30:</strong> Domestic - Boarding starts</li>
+              <li><strong>D-15:</strong> Boarding should be substantially complete</li>
+              <li><strong>D-10:</strong> Final boarding call</li>
+              <li><strong>D-5:</strong> Door closure preparation</li>
+              <li><strong>D-0:</strong> Scheduled departure time</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="critical-notes">
+          <h3>⚠️ Critical Requirements</h3>
+          
+          <div class="note-box cargo-note">
+            <h4>🚪 CARGO DOOR TIMING</h4>
+            <p><strong>Cargo Door must be CLOSED at D-4 MIN before Departure.</strong></p>
+            <p>If cargo door is not closed by D-4, the flight is considered LATE.</p>
+          </div>
+
+          <div class="note-box airstart-note">
+            <h4>✈️ AIRSTART OPERATIONS</h4>
+            <p><strong>When Airstart is required: ALL Departments must be completely ready at D-7 MIN.</strong></p>
+            <p>This allows sufficient time for the airstart operation to be completed before departure.</p>
+            <p><em>Coordinate airstart requirements during pre-departure briefing.</em></p>
+          </div>
+        </div>
+
+        <div class="guideline-footer">
+          <p class="small"><strong>Note:</strong> NB = Narrowbody, WB = Widebody. Timing may vary by station and aircraft type. Always coordinate with your team and follow local procedures.</p>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" aria-labelledby="meta-title">
+      <h2 id="meta-title">Report Meta</h2>
+      <div class="row">
+        <div>
+          <label for="identifier">Flight Number</label>
+          <input id="identifier" type="text" placeholder="e.g., FL1234" />
+        </div>
+        <div class="location-group">
+          <label>Location</label>
+          <div class="location-inputs">
+            <select id="terminal">
+              <option value="">Terminal</option>
+              <option value="A">Terminal A</option>
+              <option value="B">Terminal B</option>
+              <option value="C">Terminal C</option>
+              <option value="D">Terminal D</option>
+              <option value="F">Terminal F</option>
+              <option value="PAD">PAD</option>
+              <option value="HGR">HGR</option>
+            </select>
+            <input id="gate" type="text" placeholder="Gate (e.g., 14)" />
+          </div>
+        </div>
+      </div>
+      <label for="overview">Overview notes</label>
+      <textarea id="overview" placeholder="Add any relevant context or notes here..."></textarea>
+    </div>
+
+    <div class="card" aria-labelledby="events-title">
+      <h2 id="events-title">Events</h2>
+      <p class="help">Add custom events with times. Drag to reorder. Leave time blank if unknown.</p>
+
+      <div id="eventsList"></div>
+
+      <div class="controls">
+        <button class="accent" id="addEventBtn">Add event</button>
+        <button class="secondary" id="clearEventsBtn">Clear events</button>
+        <div class="right" style="margin-left:auto; display:flex; gap:8px; align-items:center;">
+          <span class="badge" id="tzBadge">Local</span>
+          <span class="small">Enter to recalc • Drag handle to reorder</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" aria-labelledby="visual-timeline-title">
+      <h2 id="visual-timeline-title">Time Progression</h2>
+      <p class="help">Visual representation of events across the day</p>
+      <div id="timeProgressChart"></div>
+    </div>
+
+    <div class="card" aria-labelledby="charts-title">
+      <h2 id="charts-title">Visual Analytics</h2>
+      <p class="help">Interactive charts showing your timeline events and time comparisons.</p>
+      
+      <div class="charts-grid">
+        <div class="chart-container">
+          <h3>Events Timeline</h3>
+          <canvas id="timelineChart"></canvas>
+        </div>
+        
+        <div class="chart-container">
+          <h3>Time Differences</h3>
+          <canvas id="durationsChart"></canvas>
+        </div>
+        
+        <div class="chart-container">
+          <h3>Delay Analysis</h3>
+          <canvas id="delayChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" aria-labelledby="calc-title">
+      <div class="card-header-toggle">
+        <h2 id="calc-title">Calculated Timeline</h2>
+        <button class="toggle-btn" id="viewToggleBtn">Compact View</button>
+      </div>
+      <p class="help">Durations use event order and reference times. Time differences are calculated automatically.</p>
+
+      <div class="table-wrap">
+        <table id="timelineTable" aria-describedby="calc-title">
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>Time</th>
+              <th>Event</th>
+              <th>Duration</th>
+              <th class="since-prev-col">Since previous</th>
+              <th id="refCol1">Since SCH departure</th>
+              <th id="refCol2">Since Actual Departure</th>
+              <th id="refCol3" class="since-ref3-col">Since Tow Start</th>
+            </tr>
+          </thead>
+          <tbody></tbody>
+          <tfoot>
+            <tr>
+              <td colspan="8">
+                <span class="badge" id="summaryBadge">Summary will update here</span>
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="controls">
+        <button class="success" id="exportCsvBtn">Export CSV</button>
+        <button class="success" id="exportPdfBtn">Export PDF</button>
+        <button class="success" id="copyMarkdownBtn">Copy Markdown</button>
+        <button class="warn" id="printBtn">Print</button>
+      </div>
+      <p class="footer">Tip: Use reference times to track milestones and calculate delays from key events.</p>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
